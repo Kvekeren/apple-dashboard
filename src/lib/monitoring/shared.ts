@@ -70,14 +70,6 @@ export const LINE_COLORS: Record<string, string> = {
 
 export const CIJFERS_RANGE_QS = "days=7";
 
-export const GSC_AUTH_ERR: Record<string, string> = {
-  access_denied: "Google-toegang is geannuleerd.",
-  no_code: "Geen autorisatiecode ontvangen.",
-  config: "OAuth niet geconfigureerd (GOOGLE_CLIENT_ID / SECRET).",
-  token_failed: "Token mislukt.",
-  unknown: "Verbinden mislukt.",
-};
-
 export const CIJFERS: { key: string; label: string }[] = [
   { key: "pageviews", label: "Pageviews (GA4)" },
   { key: "discoverClicks", label: "Discover-clicks (GSC)" },
@@ -280,6 +272,3 @@ export function aggregateGscTopUrlsBySource(
   return out;
 }
 
-export function redirectToGoogleLogin() {
-  window.location.href = "/api/auth/google";
-}

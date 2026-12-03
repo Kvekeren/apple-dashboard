@@ -219,10 +219,6 @@ export function HomePage() {
 
   useRegisterPageRefresh(gscConnected ? refreshAll : null, gscConnected);
 
-  if (!gscConnected) {
-    return null;
-  }
-
   return (
     <MonitoringAuthGate>
       <HomeDashboard

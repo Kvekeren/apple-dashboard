@@ -293,7 +293,7 @@ function BoardColumn({
         {authGate ? (
           <div className="flex flex-1 flex-col items-center justify-center px-3 py-8 text-center">
             <p className="text-xs text-muted-foreground">
-              Log in via Google Search Console om deze kolom te vullen.
+              Log opnieuw in met Google om deze kolom te vullen.
             </p>
           </div>
         ) : loading ? (

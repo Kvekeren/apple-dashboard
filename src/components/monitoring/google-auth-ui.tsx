@@ -1,31 +1,31 @@
 "use client";
 
-import { type ReactNode, type RefObject } from "react";
-import { CircleCheck, CircleOff, LogOut } from "lucide-react";
+import { type RefObject } from "react";
+import { CircleAlert, LogOut, UserRound } from "lucide-react";
 
 import { GoogleLogo } from "@/components/google-logo";
 import { Button } from "@/components/ui/button";
-import { redirectToGoogleLogin } from "@/lib/monitoring/shared";
 
-export const GOOGLE_LOGIN_PROMPT_TITLE = "Niet ingelogd bij Google";
-export const GOOGLE_LOGIN_PROMPT_DESCRIPTION =
-  "Log in voor GA4-realtime, topartikelen, Google Search Console en jaarcijfers. Agenda en Ideeën werken ook zonder login.";
-export const GOOGLE_LOGIN_DISMISS_KEY = "fnl-monitoring-google-login-dismissed";
+export type SessionUser = { email: string; name: string };
 
-function GoogleAuthDialog({
+export const DATA_UNAVAILABLE_TITLE = "Google-koppeling verlopen";
+export const DATA_UNAVAILABLE_DESCRIPTION =
+  "Je koppeling met GA4 en Search Console werkt niet meer. Log opnieuw in met Google om de cijfers te zien.";
+
+/** Opnieuw inloggen bij Google en daarna terug naar de huidige pagina. */
+function relogin() {
+  window.location.href = `/api/auth/google?next=${encodeURIComponent(window.location.pathname)}`;
+}
+
+/** Dialoog achter het accounticoon: wie is ingelogd, status van de data, uitloggen. */
+export function AccountDialog({
   dialogRef,
-  icon,
-  iconClassName,
-  title,
-  description,
-  children,
+  user,
+  dataConnected,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>;
-  icon: ReactNode;
-  iconClassName: string;
-  title: string;
-  description: string;
-  children: ReactNode;
+  user: SessionUser | null;
+  dataConnected: boolean;
 }) {
   function close() {
     dialogRef.current?.close();
@@ -40,129 +40,58 @@ function GoogleAuthDialog({
       }}
     >
       <div className="flex items-start gap-3">
-        <span
-          className={`flex size-9 shrink-0 items-center justify-center rounded-full ${iconClassName}`}
-        >
-          {icon}
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#eaf5ef] text-[#1a5239]">
+          <UserRound className="size-5" strokeWidth={2.25} aria-hidden />
         </span>
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-foreground">{title}</h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
+          <h2 className="truncate text-base font-semibold text-foreground">
+            {user?.name || "Ingelogd"}
+          </h2>
+          {user?.email && (
+            <p className="mt-0.5 truncate text-sm text-muted-foreground">{user.email}</p>
+          )}
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {dataConnected
+              ? "Je ziet de GA4- en Search Console-cijfers waar jouw Google-account toegang toe heeft."
+              : DATA_UNAVAILABLE_DESCRIPTION}
+          </p>
         </div>
       </div>
-      <div className="mt-5 flex justify-end gap-2">{children}</div>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={close}>
+          Sluiten
+        </Button>
+        {!dataConnected && (
+          <Button type="button" size="sm" className="rounded-[4px] font-semibold" onClick={relogin}>
+            Opnieuw inloggen
+          </Button>
+        )}
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="text-destructive hover:bg-destructive/5 hover:text-destructive"
+        >
+          <a href="/api/auth/logout">
+            <LogOut className="size-4" />
+            Uitloggen
+          </a>
+        </Button>
+      </div>
     </dialog>
   );
 }
 
-function GoogleLoginPromptIcon() {
-  return <CircleOff className="size-5" strokeWidth={2.25} aria-hidden />;
-}
-
-function GoogleLoginPromptActions({
-  dismissLabel,
-  onDismiss,
-}: {
-  dismissLabel: string;
-  onDismiss?: () => void;
-}) {
+export function DataUnavailableNotice() {
   return (
-    <>
-      {onDismiss && (
-        <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
-          {dismissLabel}
-        </Button>
-      )}
-      <Button
-        type="button"
-        size="sm"
-        className="rounded-[4px] font-semibold"
-        onClick={redirectToGoogleLogin}
-      >
+    <section className="fnl-card mx-auto max-w-md p-6 text-center" role="status">
+      <CircleAlert className="mx-auto size-6 text-[var(--fnl-warning)]" aria-hidden />
+      <h2 className="mt-2 text-base font-semibold text-foreground">{DATA_UNAVAILABLE_TITLE}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">{DATA_UNAVAILABLE_DESCRIPTION}</p>
+      <Button type="button" size="sm" className="mt-4 rounded-[4px] font-semibold" onClick={relogin}>
         <GoogleLogo />
-        Inloggen met Google
+        Opnieuw inloggen met Google
       </Button>
-    </>
-  );
-}
-
-export function GoogleConnectionDialog({
-  dialogRef,
-  onDisconnect,
-}: {
-  dialogRef: RefObject<HTMLDialogElement | null>;
-  onDisconnect: () => void | Promise<void>;
-}) {
-  function close() {
-    dialogRef.current?.close();
-  }
-
-  return (
-    <GoogleAuthDialog
-      dialogRef={dialogRef}
-      icon={<CircleCheck className="size-5" strokeWidth={2.25} aria-hidden />}
-      iconClassName="bg-[#eaf5ef] text-[#1a5239]"
-      title="Google verbonden"
-      description="Je bent ingelogd. GA4-realtime en Google Search Console zijn beschikbaar voor dit dashboard."
-    >
-      <Button type="button" variant="ghost" size="sm" onClick={close}>
-        Sluiten
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="text-destructive hover:bg-destructive/5 hover:text-destructive"
-        onClick={() => void onDisconnect()}
-      >
-        <LogOut className="size-4" />
-        Uitloggen
-      </Button>
-    </GoogleAuthDialog>
-  );
-}
-
-export function GoogleLoginPromptDialog({
-  dialogRef,
-}: {
-  dialogRef: RefObject<HTMLDialogElement | null>;
-}) {
-  function close() {
-    dialogRef.current?.close();
-  }
-
-  return (
-    <GoogleAuthDialog
-      dialogRef={dialogRef}
-      icon={<GoogleLoginPromptIcon />}
-      iconClassName="bg-muted text-muted-foreground"
-      title={GOOGLE_LOGIN_PROMPT_TITLE}
-      description={GOOGLE_LOGIN_PROMPT_DESCRIPTION}
-    >
-      <GoogleLoginPromptActions dismissLabel="Sluiten" onDismiss={close} />
-    </GoogleAuthDialog>
-  );
-}
-
-export function GoogleLoginInlinePrompt({ onDismiss }: { onDismiss: () => void }) {
-  return (
-    <section className="fnl-card mb-6 p-5" aria-labelledby="google-login-prompt-title">
-      <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <GoogleLoginPromptIcon />
-        </span>
-        <div className="min-w-0">
-          <h2 id="google-login-prompt-title" className="text-base font-semibold text-foreground">
-            {GOOGLE_LOGIN_PROMPT_TITLE}
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            {GOOGLE_LOGIN_PROMPT_DESCRIPTION}
-          </p>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <GoogleLoginPromptActions dismissLabel="Later" onDismiss={onDismiss} />
-      </div>
     </section>
   );
 }

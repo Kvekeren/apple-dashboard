@@ -11,24 +11,19 @@ import {
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { CircleCheck, CircleOff, RefreshCw } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { CircleAlert, RefreshCw, UserRound } from "lucide-react";
 
-import { GoogleLogo } from "@/components/google-logo";
 import { Button } from "@/components/ui/button";
-import {
-  GoogleConnectionDialog,
-  GoogleLoginInlinePrompt,
-  GoogleLoginPromptDialog,
-  GOOGLE_LOGIN_DISMISS_KEY,
-} from "@/components/monitoring/google-auth-ui";
+import { AccountDialog, type SessionUser } from "@/components/monitoring/google-auth-ui";
 import {
   MonitoringRefreshProvider,
   useMonitoringRefresh,
 } from "@/components/monitoring/monitoring-refresh-context";
-import { GSC_AUTH_ERR, MONITORING_NAV } from "@/lib/monitoring/shared";
+import { MONITORING_NAV } from "@/lib/monitoring/shared";
 
 type MonitoringAuthContextValue = {
+  /** Het eigen Google-token van de gebruiker werkt (GA4/GSC-data beschikbaar). */
   gscConnected: boolean;
   gscAuthChecked: boolean;
 };
@@ -44,20 +39,26 @@ export function useMonitoringAuth() {
 
 function MonitoringShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const googleDialogRef = useRef<HTMLDialogElement>(null);
-  const googleLoginDialogRef = useRef<HTMLDialogElement>(null);
+  const accountDialogRef = useRef<HTMLDialogElement>(null);
   const { refreshing, refreshAvailable, runRefresh } = useMonitoringRefresh();
 
   const [gscConnected, setGscConnected] = useState(false);
   const [gscAuthChecked, setGscAuthChecked] = useState(false);
-  const [loginPromptDismissed, setLoginPromptDismissed] = useState(false);
-  const [gscAuthError, setGscAuthError] = useState<string | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
 
-  const checkGsc = useCallback(async () => {
+  const checkStatus = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/status", { credentials: "include" });
-      if (res.ok) setGscConnected((await res.json()).connected);
+      if (res.status === 401) {
+        // Sessie verlopen: opnieuw inloggen en daarna terug naar deze pagina.
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+        return;
+      }
+      if (res.ok) {
+        const data = (await res.json()) as { connected: boolean; user: SessionUser | null };
+        setGscConnected(data.connected);
+        setUser(data.user);
+      }
     } catch {
       setGscConnected(false);
     } finally {
@@ -66,48 +67,8 @@ function MonitoringShellInner({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setLoginPromptDismissed(sessionStorage.getItem(GOOGLE_LOGIN_DISMISS_KEY) === "1");
-    void checkGsc();
-  }, [checkGsc]);
-
-  useEffect(() => {
-    const p = new URLSearchParams(window.location.search);
-    if (p.get("gsc_connected") === "1") {
-      setGscConnected(true);
-      window.history.replaceState({}, "", pathname);
-    }
-    const e = p.get("gsc_error");
-    if (e) {
-      setGscAuthError(GSC_AUTH_ERR[e] ?? `Fout (${e})`);
-      window.history.replaceState({}, "", pathname);
-    }
-  }, [pathname]);
-
-  function dismissLoginPrompt() {
-    sessionStorage.setItem(GOOGLE_LOGIN_DISMISS_KEY, "1");
-    setLoginPromptDismissed(true);
-  }
-
-  function clearLoginPromptDismiss() {
-    sessionStorage.removeItem(GOOGLE_LOGIN_DISMISS_KEY);
-    setLoginPromptDismissed(false);
-  }
-
-  async function disconnectGsc() {
-    googleDialogRef.current?.close();
-    try {
-      await fetch("/api/auth/disconnect", { method: "POST", credentials: "include" });
-      setGscConnected(false);
-      clearLoginPromptDismiss();
-      if (pathname !== "/" && pathname !== "/ideeen" && pathname !== "/agenda")
-        router.push("/");
-    } catch {
-      /* ignore */
-    }
-  }
-
-  const showLoginPrompt =
-    gscAuthChecked && !gscConnected && !loginPromptDismissed && pathname === "/";
+    void checkStatus();
+  }, [checkStatus]);
 
   return (
     <MonitoringAuthContext.Provider value={{ gscConnected, gscAuthChecked }}>
@@ -166,60 +127,33 @@ function MonitoringShellInner({ children }: { children: ReactNode }) {
                 <RefreshCw className="size-4" />
               )}
             </Button>
-            {!gscConnected ? (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground hover:text-foreground"
-                onClick={() => googleLoginDialogRef.current?.showModal()}
-                aria-label="Niet ingelogd bij Google"
-                title="Niet ingelogd"
-              >
-                <CircleOff className="size-4" strokeWidth={2.25} />
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-[#1a5239] hover:bg-[#eaf5ef]/80 hover:text-[#1a5239]"
-                onClick={() => googleDialogRef.current?.showModal()}
-                aria-label="Google-verbinding bekijken"
-                title="Google verbonden"
-              >
-                <CircleCheck className="size-4" strokeWidth={2.25} />
-              </Button>
-            )}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={
+                gscAuthChecked && !gscConnected
+                  ? "text-[var(--fnl-warning)] hover:text-[var(--fnl-warning)]"
+                  : "text-[#1a5239] hover:bg-[#eaf5ef]/80 hover:text-[#1a5239]"
+              }
+              onClick={() => accountDialogRef.current?.showModal()}
+              aria-label={user?.email ? `Account: ${user.email}` : "Account"}
+              title={user?.email ?? "Account"}
+            >
+              {gscAuthChecked && !gscConnected ? (
+                <CircleAlert className="size-4" strokeWidth={2.25} />
+              ) : (
+                <UserRound className="size-4" strokeWidth={2.25} />
+              )}
+            </Button>
           </div>
         </div>
       </header>
 
       <div className="mx-auto max-w-[var(--container-max)] px-4 py-6 sm:px-6">
-        {gscAuthError && (
-          <div
-            role="alert"
-            className="mb-6 flex justify-between gap-4 rounded-[8px] border border-[var(--fnl-warning)]/35 bg-[#fdf8ed] px-4 py-3 text-sm text-[var(--fnl-ink-2)]"
-          >
-            <span>{gscAuthError}</span>
-            <button
-              type="button"
-              className="shrink-0 font-medium text-primary underline-offset-4 hover:underline"
-              onClick={() => setGscAuthError(null)}
-            >
-              Sluiten
-            </button>
-          </div>
-        )}
-
-        {showLoginPrompt && <GoogleLoginInlinePrompt onDismiss={dismissLoginPrompt} />}
-
         {children}
       </div>
 
-      {gscConnected ? (
-        <GoogleConnectionDialog dialogRef={googleDialogRef} onDisconnect={disconnectGsc} />
-      ) : (
-        <GoogleLoginPromptDialog dialogRef={googleLoginDialogRef} />
-      )}
+      <AccountDialog dialogRef={accountDialogRef} user={user} dataConnected={gscConnected} />
     </div>
     </MonitoringAuthContext.Provider>
   );
