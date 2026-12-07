@@ -1,6 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 
 import { titleLabelFromPageUrl, type SiteTitleId } from "@/lib/site-titles";
+import { ICREATE_TYPES } from "@/lib/icreate-wp";
 import { ownSiteHeaders } from "@/lib/own-site-headers";
 
 type TitleId = SiteTitleId;
@@ -68,15 +69,6 @@ const WP_SOURCES: Record<
   androidworld: { base: "https://androidworld.nl", label: "Androidworld", types: ANDROIDWORLD_TYPES },
 };
 
-const ICREATE_TYPES = [
-  { rest: "nieuws", type: "Nieuws" },
-  { rest: "tips", type: "Tips" },
-  { rest: "reviews", type: "Review" },
-  { rest: "hardware", type: "Hardware" },
-  { rest: "koopadvies", type: "Koopadvies" },
-  { rest: "software", type: "Software" },
-  { rest: "academy", type: "Academy" },
-];
 
 function daysAgoIso(days: number): string {
   const d = new Date();
@@ -263,7 +255,7 @@ async function fetchIcultureRss(after: string, maxPages = 12): Promise<AgendaFee
 }
 
 WP_SOURCES.iphoned.types = IPHONED_TYPES;
-WP_SOURCES.icreate.types = ICREATE_TYPES;
+WP_SOURCES.icreate.types = [...ICREATE_TYPES];
 
 function dedupeAndSort(articles: AgendaFeedArticle[]): AgendaFeedArticle[] {
   const seen = new Set<string>();

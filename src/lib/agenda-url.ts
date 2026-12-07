@@ -38,3 +38,10 @@ export function agendaPathKey(path: string): string {
   }
   return (p.replace(/\/+$/, "") || "/").toLowerCase();
 }
+
+/** Hoeveel REST-pagina's (100 items) per posttype de artikellijst maximaal ophaalt. */
+export function feedPagesForDays(days: number): number {
+  if (days <= 28) return 5;
+  if (days <= 90) return 10;
+  return 20;
+}

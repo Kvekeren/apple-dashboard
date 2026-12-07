@@ -1,5 +1,5 @@
-import { fetchTitleFeed } from "@/lib/agenda-feed";
-import { agendaPathKey, agendaUrlKey } from "@/lib/agenda-url";
+import { fetchTitleFeed, type AgendaFeedArticle } from "@/lib/agenda-feed";
+import { agendaPathKey, agendaUrlKey, feedPagesForDays } from "@/lib/agenda-url";
 import { fetchGA4PathViewsForTitle, fetchGA4TitlesForPaths } from "@/lib/ga4";
 import { amsterdamDateOffset } from "@/lib/search-console";
 import { kvGetMany, kvSet } from "@/lib/shared-cache";
@@ -142,13 +142,6 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R
 /* Hoofdfunctie                                                         */
 /* ------------------------------------------------------------------ */
 
-/** Hoeveel REST-pagina's (100 items) per posttype we maximaal ophalen. */
-function feedPagesForDays(days: number): number {
-  if (days <= 28) return 5;
-  if (days <= 90) return 10;
-  return 20;
-}
-
 /**
  * Publicatiedatums van GA4-toppagina's buiten de CMS-feed (oudere artikelen) halen we uit de
  * artikel-HTML. Sommige sites remmen veel gelijktijdige verzoeken af, dus: weinig tegelijk,
@@ -162,10 +155,16 @@ function stripBrandSuffix(title: string): string {
   return title.replace(/\s+[-|–]\s+(iPhoned|iCulture|iCreate|Android ?Planet|Androidworld)\s*$/i, "").trim();
 }
 
+/**
+ * `browserFeed`: de CMS-feed zoals de browser hem ophaalde, voor sites die de server blokkeren
+ * (iCreate achter Cloudflare). Dan slaan we ook de HTML-opzoekingen over: die mislukken toch,
+ * en de browser vult de ontbrekende datums zelf aan.
+ */
 export async function buildArtikelenPayload(
   accessToken: string,
   brand: SiteTitleId,
-  days: number
+  days: number,
+  browserFeed?: AgendaFeedArticle[]
 ): Promise<ArtikelenPayload> {
   // Artikelen: N dagen t/m vandaag, zodat net gepubliceerde artikelen in de lijst staan.
   const startDate = amsterdamDateOffset(-(days - 1));
@@ -174,10 +173,11 @@ export async function buildArtikelenPayload(
 
   const t0 = Date.now();
   const [feed, pathViews] = await Promise.all([
-    fetchTitleFeed(brand, after, feedPagesForDays(days)).catch((err) => {
-      console.error("artikelen feed", brand, err);
-      return [];
-    }),
+    browserFeed ??
+      fetchTitleFeed(brand, after, feedPagesForDays(days)).catch((err) => {
+        console.error("artikelen feed", brand, err);
+        return [];
+      }),
     fetchGA4PathViewsForTitle(accessToken, brand, startDate, endDate),
   ]);
   const tFetched = Date.now();
@@ -232,7 +232,7 @@ export async function buildArtikelenPayload(
     const hit = found.get(pubKey(r.url));
     if (hit) cache[agendaUrlKey(r.url)] = hit.data;
   }
-  const toFetch = undated.filter((r) => !cache[agendaUrlKey(r.url)]);
+  const toFetch = browserFeed ? [] : undated.filter((r) => !cache[agendaUrlKey(r.url)]);
   if (toFetch.length) {
     const deadline = Date.now() + LOOKUP_BUDGET_MS;
     const work = mapLimit(toFetch, LOOKUP_CONCURRENCY, async (r) => {
@@ -297,6 +297,7 @@ export async function buildArtikelenPayload(
     rows,
     missingDates,
     feedCount: feed.length,
-    pagesReadable: undated.length === 0 || undated.some((r) => cache[agendaUrlKey(r.url)]?.iso),
+    pagesReadable:
+      Boolean(browserFeed) || undated.length === 0 || undated.some((r) => cache[agendaUrlKey(r.url)]?.iso),
   };
 }

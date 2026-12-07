@@ -1,4 +1,5 @@
 import { formatDiscoverArticleDate } from "@/lib/discover-snoop";
+import { ICREATE_API, isIcreateHost } from "@/lib/icreate-wp";
 
 /**
  * Cloudflare op icreatemagazine.nl blokkeert de server (Vercel) met een challenge, maar laat
@@ -7,8 +8,7 @@ import { formatDiscoverArticleDate } from "@/lib/discover-snoop";
  * Resultaten blijven 30 dagen in localStorage, zodat niet elke paginaweergave opnieuw vraagt.
  */
 
-const API = "https://www.icreatemagazine.nl/wp-json/wp/v2";
-const STORAGE_KEY = "icreate-browser-meta-v1";
+const STORAGE_KEY = "icreate-browser-meta-v2";
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const CONCURRENCY = 6;
 
@@ -26,7 +26,14 @@ const PATH_TO_REST: Record<string, string> = {
   koopadvies: "koopadvies",
 };
 
-export type BrowserPageMeta = { image?: string; title?: string; date?: string };
+export type BrowserPageMeta = {
+  image?: string;
+  title?: string;
+  /** Datumlabel, bv. `7 dec 2026`. */
+  date?: string;
+  /** Publicatiemoment zoals WordPress het geeft: `2026-12-07T13:17:00`, sitetijd zonder offset. */
+  iso?: string;
+};
 
 type Stored = Record<string, BrowserPageMeta & { at: number }>;
 
@@ -38,8 +45,7 @@ function absolute(url: string): string {
 
 export function isIcreateUrl(url: string): boolean {
   try {
-    const host = new URL(absolute(url)).hostname.toLowerCase();
-    return host === "icreatemagazine.nl" || host === "www.icreatemagazine.nl";
+    return isIcreateHost(new URL(absolute(url)).hostname);
   } catch {
     return false;
   }
@@ -95,7 +101,7 @@ async function lookup(url: string): Promise<BrowserPageMeta | null> {
     _embed: "wp:featuredmedia",
     _fields: "title,date,_links,_embedded",
   });
-  const res = await fetch(`${API}/${base}?${qs}`, { credentials: "omit" });
+  const res = await fetch(`${ICREATE_API}/${base}?${qs}`, { credentials: "omit" });
   if (!res.ok) return null;
   const posts = (await res.json()) as WpPost[];
   const post = Array.isArray(posts) ? posts[0] : undefined;
@@ -108,6 +114,7 @@ async function lookup(url: string): Promise<BrowserPageMeta | null> {
     image: image || undefined,
     title: post.title?.rendered ? decode(post.title.rendered) : undefined,
     date: post.date ? formatDiscoverArticleDate(post.date) || undefined : undefined,
+    iso: post.date || undefined,
   };
 }
 

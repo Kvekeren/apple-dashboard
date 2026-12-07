@@ -10,7 +10,10 @@ import { MonitoringAuthGate } from "@/components/monitoring/auth-gate";
 import { useMonitoringAuth } from "@/components/monitoring/monitoring-shell";
 import { useRegisterPageRefresh } from "@/components/monitoring/monitoring-refresh-context";
 import { Button } from "@/components/ui/button";
+import { feedPagesForDays } from "@/lib/agenda-url";
 import type { ArtikelenPayload, ArtikelRow } from "@/lib/artikelen";
+import { fetchIcreateFeedInBrowser } from "@/lib/icreate-browser-feed";
+import { fetchIcreateMetaInBrowser } from "@/lib/icreate-browser-meta";
 import type { SiteTitleId } from "@/lib/site-titles";
 
 type Days = "7" | "28" | "90" | "365";
@@ -238,6 +241,60 @@ function ArticleTable({ rows, maxViews, ranked }: { rows: ArtikelRow[]; maxViews
 /** Per sessie in het geheugen: wisselen tussen titels/periodes zonder opnieuw te laden. */
 const clientCache = new Map<string, ArtikelenPayload>();
 
+/** Hoeveel oudere toppagina's zonder datum de browser maximaal opzoekt (zoals de server). */
+const BROWSER_DATE_LOOKUPS = 40;
+
+/**
+ * iCreate zit achter Cloudflare, dat de dashboardserver blokkeert maar de browser doorlaat.
+ * Geeft de server geen feed (`feedCount` 0), dan haalt de browser de artikellijst op en
+ * stuurt die naar de server, die hem aan de GA4-pageviews koppelt. Daarna zoekt de browser
+ * de publicatiedatum op van oudere toppagina's die niet in de feed staan.
+ */
+async function completeIcreateInBrowser(
+  payload: ArtikelenPayload,
+  days: Days
+): Promise<ArtikelenPayload> {
+  let out = payload;
+  if (out.feedCount === 0) {
+    const feed = await fetchIcreateFeedInBrowser(
+      `${out.meta.startDate}T00:00:00`,
+      feedPagesForDays(Number(days))
+    );
+    if (!feed?.length) return out;
+    const res = await fetch("/api/artikelen", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ brand: "icreate", days: Number(days), feed }),
+    });
+    if (!res.ok) return out;
+    out = (await res.json()) as ArtikelenPayload;
+  }
+
+  const undated = out.rows
+    .filter((r) => !r.publishedDate)
+    .sort((a, b) => b.pageviews - a.pageviews)
+    .slice(0, BROWSER_DATE_LOOKUPS);
+  if (!undated.length) return out;
+  const meta = await fetchIcreateMetaInBrowser(undated.map((r) => r.url));
+  const { startDate, endDate } = out.meta;
+  let filled = 0;
+  const rows = out.rows.map((r) => {
+    const iso = r.publishedDate ? undefined : meta[r.url]?.iso;
+    if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return r;
+    // WordPress geeft sitetijd (Amsterdam) zonder offset.
+    const date = iso.slice(0, 10);
+    filled++;
+    return {
+      ...r,
+      publishedDate: date,
+      publishedTime: iso.slice(11, 16) || null,
+      inPeriod: date >= startDate && date <= endDate,
+    };
+  });
+  return { ...out, rows, missingDates: Math.max(0, out.missingDates - filled) };
+}
+
 async function fetchArtikelen(
   brand: SiteTitleId,
   days: Days,
@@ -249,7 +306,8 @@ async function fetchArtikelen(
     const res = await fetch(`/api/artikelen?${qs}`, { credentials: "include" });
     if (res.status === 401) return 401;
     if (!res.ok) return null;
-    const payload = (await res.json()) as ArtikelenPayload;
+    let payload = (await res.json()) as ArtikelenPayload;
+    if (brand === "icreate") payload = await completeIcreateInBrowser(payload, days).catch(() => payload);
     clientCache.set(`${brand}-${days}`, payload);
     return payload;
   } catch {
