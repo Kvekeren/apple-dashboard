@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { fetchGA4WeeklySessionsYearToDateWithYoY, type GA4WeeklySessionsRow } from "@/lib/ga4";
 import { cachedWithRevalidate, NotConnectedError, TTL } from "@/lib/api-cache";
 import { getGoogleAccessToken } from "@/lib/google-access-token";
@@ -22,12 +21,11 @@ type Payload = {
 export async function GET(request: NextRequest) {
   const forceRefresh = request.nextUrl.searchParams.get("refresh") === "1";
 
-  const cookieStore = await cookies();
   try {
     const { data, cache } = await cachedWithRevalidate(
       CACHE_KEY,
       TTL.HOURS_24,
-      () => getGoogleAccessToken(cookieStore),
+      () => getGoogleAccessToken(),
       async (accessToken) => {
     const now = new Date();
     const [pageviews, newsletter] = await Promise.all([

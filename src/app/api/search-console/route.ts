@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import {
   fetchDiscoverData,
   fetchGscSummariesByTitle,
@@ -15,12 +14,11 @@ export async function GET(request: NextRequest) {
 
   const cacheName = `search-console-v3-${periodKey}`;
 
-  const cookieStore = await cookies();
   try {
     const { data, cache } = await cachedWithRevalidate(
       cacheName,
       TTL.HOURS_2,
-      () => getGoogleAccessToken(cookieStore),
+      () => getGoogleAccessToken(),
       async (accessToken) => {
     const [discoverRows, searchRows, { byTitle }] = await Promise.all([
       fetchDiscoverData(accessToken, startDate, endDate),

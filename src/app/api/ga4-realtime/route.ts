@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import {
   fetchGA4ActiveUsers,
   fetchGA4RealtimeTopPages,
@@ -15,8 +14,7 @@ const CACHE_KEY = "ga4-realtime-v1";
 const TTL_MS = 60 * 1000;
 
 export async function GET() {
-  const cookieStore = await cookies();
-  const accessToken = await getGoogleAccessToken(cookieStore);
+  const accessToken = await getGoogleAccessToken();
 
   if (!accessToken) {
     return NextResponse.json(

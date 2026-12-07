@@ -3,16 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { OAUTH_STATE_COOKIE, safeNextPath } from "@/lib/session";
 
 /**
- * Wie ben je (openid/email, voor de domeincheck) én leesrechten op je eigen GA4 en Search Console:
- * het dashboard toont de data waar jouw Google-account zelf bij kan.
+ * Alleen wie je bent (voor de domeincheck). De GA4- en Search Console-data komt van het
+ * serviceaccount (google-access-token.ts): zo vraagt de login geen gevoelige rechten, en blokkeren
+ * Workspace-beheerders van andere organisaties (zoals bigspark.com) het inloggen niet.
  */
-const SCOPES = [
-  "openid",
-  "email",
-  "profile",
-  "https://www.googleapis.com/auth/webmasters.readonly",
-  "https://www.googleapis.com/auth/analytics.readonly",
-];
+const SCOPES = ["openid", "email", "profile"];
 const REDIRECT_URI = "/api/auth/google/callback";
 
 export async function GET(request: NextRequest) {
@@ -31,9 +26,7 @@ export async function GET(request: NextRequest) {
     redirect_uri: `${baseUrl}${REDIRECT_URI}`,
     response_type: "code",
     scope: SCOPES.join(" "),
-    // offline + consent: Google geeft dan een refresh token, zodat de koppeling niet na een uur stopt.
-    access_type: "offline",
-    prompt: "select_account consent",
+    prompt: "select_account",
     state,
   });
 

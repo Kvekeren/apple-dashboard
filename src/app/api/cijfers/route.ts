@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import {
   fetchDiscoverData,
   fetchSearchData,
@@ -63,12 +62,11 @@ export async function GET(request: NextRequest) {
     parseDashboardRangeFromRequest(request);
   const cacheKey = `v2-${periodKey}`;
 
-  const cookieStore = await cookies();
   try {
     const { data, cache } = await cachedWithRevalidate(
       `cijfers-${cacheKey}`,
       TTL.HOURS_24,
-      () => getGoogleAccessToken(cookieStore),
+      () => getGoogleAccessToken(),
       async (accessToken) => {
     const [
       discoverCurrent,

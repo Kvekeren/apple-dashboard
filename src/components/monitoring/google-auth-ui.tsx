@@ -3,19 +3,13 @@
 import { type RefObject } from "react";
 import { CircleAlert, LogOut, UserRound } from "lucide-react";
 
-import { GoogleLogo } from "@/components/google-logo";
 import { Button } from "@/components/ui/button";
 
 export type SessionUser = { email: string; name: string };
 
-export const DATA_UNAVAILABLE_TITLE = "Google-koppeling verlopen";
+export const DATA_UNAVAILABLE_TITLE = "Cijfers tijdelijk niet beschikbaar";
 export const DATA_UNAVAILABLE_DESCRIPTION =
-  "Je koppeling met GA4 en Search Console werkt niet meer. Log opnieuw in met Google om de cijfers te zien.";
-
-/** Opnieuw inloggen bij Google en daarna terug naar de huidige pagina. */
-function relogin() {
-  window.location.href = `/api/auth/google?next=${encodeURIComponent(window.location.pathname)}`;
-}
+  "De koppeling van het dashboard met GA4 en Search Console werkt op dit moment niet. Probeer het later opnieuw of meld het bij de beheerder.";
 
 /** Dialoog achter het accounticoon: wie is ingelogd, status van de data, uitloggen. */
 export function AccountDialog({
@@ -52,7 +46,7 @@ export function AccountDialog({
           )}
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {dataConnected
-              ? "Je ziet de GA4- en Search Console-cijfers waar jouw Google-account toegang toe heeft."
+              ? "Je ziet de GA4- en Search Console-cijfers van alle titels."
               : DATA_UNAVAILABLE_DESCRIPTION}
           </p>
         </div>
@@ -61,11 +55,6 @@ export function AccountDialog({
         <Button type="button" variant="ghost" size="sm" onClick={close}>
           Sluiten
         </Button>
-        {!dataConnected && (
-          <Button type="button" size="sm" className="rounded-[4px] font-semibold" onClick={relogin}>
-            Opnieuw inloggen
-          </Button>
-        )}
         <Button
           asChild
           variant="outline"
@@ -88,10 +77,6 @@ export function DataUnavailableNotice() {
       <CircleAlert className="mx-auto size-6 text-[var(--fnl-warning)]" aria-hidden />
       <h2 className="mt-2 text-base font-semibold text-foreground">{DATA_UNAVAILABLE_TITLE}</h2>
       <p className="mt-2 text-sm text-muted-foreground">{DATA_UNAVAILABLE_DESCRIPTION}</p>
-      <Button type="button" size="sm" className="mt-4 rounded-[4px] font-semibold" onClick={relogin}>
-        <GoogleLogo />
-        Opnieuw inloggen met Google
-      </Button>
     </section>
   );
 }

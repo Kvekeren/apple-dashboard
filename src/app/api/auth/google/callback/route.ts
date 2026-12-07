@@ -83,9 +83,6 @@ export async function GET(request: NextRequest) {
 
     const tokens = (await tokenResponse.json()) as {
       id_token?: string;
-      access_token?: string;
-      refresh_token?: string;
-      expires_in?: number;
     };
     const claims = tokens.id_token ? decodeIdToken(tokens.id_token) : null;
     const validIssuer =
@@ -111,24 +108,6 @@ export async function GET(request: NextRequest) {
     const res = NextResponse.redirect(`${baseUrl}${safeNextPath(saved.next)}`);
     res.cookies.set(SESSION_COOKIE, session, sessionCookieOptions());
     res.cookies.delete(OAUTH_STATE_COOKIE);
-
-    // Het eigen Google-token van de gebruiker, voor GA4 en Search Console (zie google-access-token.ts).
-    if (tokens.access_token) {
-      const secure = process.env.NODE_ENV === "production";
-      const base = { httpOnly: true, secure, sameSite: "lax" as const, path: "/" };
-      res.cookies.set("gsc_access_token", tokens.access_token, { ...base, maxAge: 60 * 60 });
-      res.cookies.set(
-        "gsc_token_expiry",
-        String(Date.now() + (tokens.expires_in ?? 3600) * 1000),
-        { ...base, maxAge: 60 * 60 }
-      );
-      if (tokens.refresh_token) {
-        res.cookies.set("gsc_refresh_token", tokens.refresh_token, {
-          ...base,
-          maxAge: 60 * 60 * 24 * 180,
-        });
-      }
-    }
     return res;
   } catch (err) {
     console.error("Auth callback error:", err);

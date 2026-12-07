@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
 import { cachedWithRevalidate, NotConnectedError, TTL } from "@/lib/api-cache";
@@ -23,12 +22,11 @@ export async function GET(request: NextRequest) {
   const cacheKey = `conversie-artikelen-v4-${brand}-${days}d`;
 
   const forceRefresh = sp.get("refresh") === "1";
-  const cookieStore = await cookies();
   try {
     const { data, cache } = await cachedWithRevalidate(
       cacheKey,
       days <= 7 ? TTL.HOURS_2 : TTL.HOURS_6,
-      () => getGoogleAccessToken(cookieStore),
+      () => getGoogleAccessToken(),
       (accessToken) => buildConversieArtikelen(accessToken, brand, days),
       { force: forceRefresh }
     );

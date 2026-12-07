@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
 import { cachedWithRevalidate, NotConnectedError, TTL } from "@/lib/api-cache";
@@ -24,13 +23,12 @@ export async function GET(request: NextRequest) {
   const forceRefresh = sp.get("refresh") === "1";
   const cacheKey = `artikelen-v1-${brand}-${days}d`;
 
-  const cookieStore = await cookies();
   try {
     const { data, cache } = await cachedWithRevalidate(
       cacheKey,
       // Lijsten veranderen langzaam; verlopen data wordt direct getoond en op de achtergrond ververst.
       days <= 7 ? TTL.HOURS_1 : days <= 28 ? TTL.HOURS_3 : days <= 90 ? TTL.HOURS_6 : TTL.HOURS_12,
-      () => getGoogleAccessToken(cookieStore),
+      () => getGoogleAccessToken(),
       (accessToken) => buildArtikelenPayload(accessToken, brand, days),
       { force: forceRefresh }
     );

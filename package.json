@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "koppel-data-account": "node scripts/koppel-data-account.mjs"
   },
   "dependencies": {
     "@vercel/functions": "3.11.1",

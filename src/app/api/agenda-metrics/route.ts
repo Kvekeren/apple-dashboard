@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
 import { fetchAgendaFeed } from "@/lib/agenda-feed";
@@ -56,8 +55,7 @@ export async function GET(request: NextRequest) {
     if (cached?.connected) return NextResponse.json(cached);
   }
 
-  const cookieStore = await cookies();
-  const accessToken = await getGoogleAccessToken(cookieStore);
+  const accessToken = await getGoogleAccessToken();
 
   if (!accessToken) {
     return NextResponse.json({

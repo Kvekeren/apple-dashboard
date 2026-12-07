@@ -51,9 +51,8 @@ export class NotConnectedError extends Error {
  *   achtergrond verversen (Next `after`);
  * - niets bruikbaars (of `force`) → nu ophalen, opslaan en teruggeven.
  *
- * Het Google-token wordt altijd eerst, tijdens het verzoek, opgehaald (`getToken`): zonder login
- * geen data (ook niet uit de cache), en een token-refresh schrijft cookies, wat na het antwoord
- * niet meer kan.
+ * Het token van het serviceaccount wordt eerst opgehaald (`getToken`): zonder werkende
+ * koppeling geen data, ook niet uit de cache. Of iemand ingelogd is, controleert proxy.ts.
  */
 export async function cachedWithRevalidate<T>(
   key: string,
@@ -66,7 +65,6 @@ export async function cachedWithRevalidate<T>(
   const store = async (data: T) => {
     if (!opts.shouldStore || opts.shouldStore(data)) await kvSet(k, data);
   };
-  // Ook gecachete data alleen voor ingelogde gebruikers (de cache is gedeeld).
   const token = await getToken();
   if (!token) throw new NotConnectedError();
 

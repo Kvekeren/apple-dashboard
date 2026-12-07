@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cookies } from "next/headers";
 
 import {
   WWDC_PERIOD_LABELS,
@@ -50,8 +49,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const cookieStore = await cookies();
-  const accessToken = await getGoogleAccessToken(cookieStore);
+  const accessToken = await getGoogleAccessToken();
 
   if (!accessToken) {
     return NextResponse.json(

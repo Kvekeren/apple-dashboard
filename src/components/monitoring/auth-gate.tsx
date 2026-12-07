@@ -5,7 +5,7 @@ import { type ReactNode } from "react";
 import { DataUnavailableNotice } from "@/components/monitoring/google-auth-ui";
 import { useMonitoringAuth } from "@/components/monitoring/monitoring-shell";
 
-/** Toont de pagina alleen als het Google-token van de gebruiker werkt (inloggen zelf regelt proxy.ts). */
+/** Toont de pagina alleen als de koppeling via het serviceaccount werkt (inloggen zelf regelt proxy.ts). */
 export function MonitoringAuthGate({ children }: { children: ReactNode }) {
   const { gscConnected, gscAuthChecked } = useMonitoringAuth();
 

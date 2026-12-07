@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cookies } from "next/headers";
 import {
   fetchGA4TopPagesByScreenViews,
 } from "@/lib/ga4";
@@ -13,14 +12,13 @@ export async function GET(request: NextRequest) {
   const { startDate, endDate, periodKey } = parseDashboardRangeFromRequest(request);
   const cacheKey = `ga4-top-pages-v4-${periodKey}`;
 
-  const cookieStore = await cookies();
   const allSitesHaveData = (rows: { source: string }[]) =>
     SOURCE_LABELS.every((label) => rows.some((r) => r.source === label));
   try {
     const { data, cache } = await cachedWithRevalidate(
       cacheKey,
       TTL.HOURS_24,
-      () => getGoogleAccessToken(cookieStore),
+      () => getGoogleAccessToken(),
       async (accessToken) => {
     const rows = await fetchGA4TopPagesByScreenViews(
       accessToken,

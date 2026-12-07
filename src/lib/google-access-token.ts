@@ -1,97 +1,79 @@
-import { cookies } from "next/headers";
+import { readFileSync } from "node:fs";
 
-type CookieStore = Awaited<ReturnType<typeof cookies>>;
+import { google } from "googleapis";
 
-let refreshInFlight: Promise<string | null> | null = null;
-let refreshInFlightKey: string | null = null;
+/**
+ * Waarmee het dashboard GA4 en Search Console leest. Gebruikers loggen alleen in om te laten zien
+ * wie ze zijn (openid/email/profile); ze geven geen toegang tot hun eigen Google-data. Zo blokkeren
+ * Workspace-beheerders van andere organisaties (zoals bigspark.com) het inloggen niet.
+ *
+ * 1. Data-account (heeft voorrang): GOOGLE_DATA_REFRESH_TOKEN, een refresh token van één
+ *    F&L-account dat bij alle titels kan, eenmalig gemaakt met `npm run koppel-data-account`.
+ *    Gebruikt dezelfde OAuth-client (GOOGLE_CLIENT_ID/SECRET) als de login.
+ * 2. Serviceaccount: apple-dashboard@seo-news-monitor.iam.gserviceaccount.com, met
+ *    GOOGLE_SERVICE_ACCOUNT_KEY (JSON, letterlijk of base64) of lokaal GOOGLE_SERVICE_ACCOUNT_KEY_FILE.
+ *    Werkt pas als het als Kijker in GA4 en als gebruiker in Search Console is toegevoegd.
+ */
+const SCOPES = [
+  "https://www.googleapis.com/auth/analytics.readonly",
+  "https://www.googleapis.com/auth/webmasters.readonly",
+];
 
-async function refreshGoogleAccessToken(
-  cookieStore: CookieStore,
-  refreshToken: string
-): Promise<string | null> {
+type DataClient = { getAccessToken(): Promise<{ token?: string | null }> };
+
+function dataAccountClient(): DataClient | null {
+  const refreshToken = process.env.GOOGLE_DATA_REFRESH_TOKEN?.trim();
+  if (!refreshToken) return null;
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
-    console.error("Google token refresh mislukt: GOOGLE_CLIENT_ID of GOOGLE_CLIENT_SECRET ontbreekt");
-    return null;
+    throw new Error("GOOGLE_DATA_REFRESH_TOKEN staat er, maar GOOGLE_CLIENT_ID of GOOGLE_CLIENT_SECRET ontbreekt");
   }
-
-  const refreshKey = `${clientId}:${refreshToken.slice(-8)}`;
-  if (refreshInFlight && refreshInFlightKey === refreshKey) {
-    return refreshInFlight;
-  }
-
-  refreshInFlightKey = refreshKey;
-  refreshInFlight = (async () => {
-    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        refresh_token: refreshToken,
-        grant_type: "refresh_token",
-      }),
-    });
-
-    if (!tokenResponse.ok) {
-      const err = await tokenResponse.text();
-      console.error("Google token refresh mislukt:", err);
-      return null;
-    }
-
-    const tokens = (await tokenResponse.json()) as {
-      access_token: string;
-      expires_in: number;
-      refresh_token?: string;
-    };
-
-    cookieStore.set("gsc_access_token", tokens.access_token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60,
-      path: "/",
-    });
-    cookieStore.set("gsc_token_expiry", String(Date.now() + tokens.expires_in * 1000), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60,
-      path: "/",
-    });
-
-    if (tokens.refresh_token) {
-      cookieStore.set("gsc_refresh_token", tokens.refresh_token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 180,
-        path: "/",
-      });
-    }
-
-    return tokens.access_token;
-  })().finally(() => {
-    refreshInFlight = null;
-    refreshInFlightKey = null;
-  });
-
-  return refreshInFlight;
+  const oauth = new google.auth.OAuth2(clientId, clientSecret);
+  oauth.setCredentials({ refresh_token: refreshToken });
+  return oauth;
 }
 
-export async function getGoogleAccessToken(cookieStore: CookieStore): Promise<string | null> {
-  let accessToken = cookieStore.get("gsc_access_token")?.value;
-  const refreshToken = cookieStore.get("gsc_refresh_token")?.value;
-  const expiry = cookieStore.get("gsc_token_expiry")?.value;
-
-  if (accessToken && expiry && Date.now() > parseInt(expiry, 10) - 60000) {
-    accessToken = undefined;
+function serviceAccountClient(): DataClient | null {
+  let raw = process.env.GOOGLE_SERVICE_ACCOUNT_KEY?.trim();
+  if (!raw) {
+    const file = process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE?.trim();
+    if (!file) return null;
+    raw = readFileSync(file, "utf8").trim();
   }
-
-  if (!accessToken && refreshToken) {
-    accessToken = (await refreshGoogleAccessToken(cookieStore, refreshToken)) ?? undefined;
+  const json = raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");
+  const key = JSON.parse(json) as { client_email?: string; private_key?: string };
+  if (!key.client_email || !key.private_key) {
+    throw new Error("Serviceaccount-sleutel mist client_email of private_key");
   }
+  return new google.auth.JWT({ email: key.client_email, key: key.private_key, scopes: SCOPES });
+}
 
-  return accessToken ?? null;
+let client: DataClient | null | undefined;
+
+function getClient(): DataClient | null {
+  if (client !== undefined) return client;
+  try {
+    client = dataAccountClient() ?? serviceAccountClient();
+    if (!client) {
+      console.error("Geen Google-data-account ingesteld (GOOGLE_DATA_REFRESH_TOKEN of GOOGLE_SERVICE_ACCOUNT_KEY)");
+    }
+  } catch (err) {
+    console.error("Google-data-account ongeldig ingesteld:", err);
+    client = null;
+  }
+  return client;
+}
+
+/** Access token voor GA4/Search Console (de library ververst en cachet het zelf), of null. */
+export async function getGoogleAccessToken(): Promise<string | null> {
+  const c = getClient();
+  if (!c) return null;
+  try {
+    const { token } = await c.getAccessToken();
+    return token ?? null;
+  } catch (err) {
+    console.error("Google-token ophalen mislukt:", err);
+    return null;
+  }
 }

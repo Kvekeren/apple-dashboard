@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 
 import { getCached, setCached, TTL } from "@/lib/api-cache";
 import {
@@ -61,8 +60,7 @@ export async function GET(request: NextRequest) {
     if (cached) return NextResponse.json(cached);
   }
 
-  const cookieStore = await cookies();
-  const accessToken = await getGoogleAccessToken(cookieStore);
+  const accessToken = await getGoogleAccessToken();
 
   if (!accessToken) {
     return NextResponse.json(

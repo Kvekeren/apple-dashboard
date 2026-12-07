@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 
 import {
   CONVERSION_CONFIG_VERSION,
@@ -55,8 +54,7 @@ export async function GET(request: NextRequest) {
     if (cached) return NextResponse.json(cached);
   }
 
-  const cookieStore = await cookies();
-  const accessToken = await getGoogleAccessToken(cookieStore);
+  const accessToken = await getGoogleAccessToken();
   if (!accessToken) {
     return NextResponse.json({ error: "Niet verbonden." }, { status: 401 });
   }
