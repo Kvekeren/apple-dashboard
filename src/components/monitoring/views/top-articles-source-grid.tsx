@@ -84,6 +84,8 @@ export function TopArticlesSourceGrid({
                               <img
                                 alt=""
                                 src={imgSrc}
+                                loading="lazy"
+                                decoding="async"
                                 className="aspect-video w-full rounded-[3px] border border-border object-cover"
                               />
                             </a>
