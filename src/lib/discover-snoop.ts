@@ -4,6 +4,18 @@ export const DISCOVER_SNOOP_API_BASE =
   process.env.DISCOVER_SNOOP_API_URL?.replace(/\/$/, "") ??
   "https://discoverknallers.vercel.app";
 
+/**
+ * De DiscoverSnoop-app zit achter een login. Scripts zonder browser lezen /api/* met
+ * `Authorization: Bearer <AUTH_API_TOKEN>` (zie middleware.js in die app); dezelfde waarde staat
+ * hier in `DISCOVER_SNOOP_API_TOKEN`. Alleen server-side: zonder NEXT_PUBLIC_ komt hij niet in de browser.
+ */
+function discoverSnoopHeaders(): Record<string, string> {
+  const token = process.env.DISCOVER_SNOOP_API_TOKEN?.trim();
+  return token
+    ? { Accept: "application/json", Authorization: `Bearer ${token}` }
+    : { Accept: "application/json" };
+}
+
 export const IDEEEN_INITIAL = 10;
 export const IDEEEN_STEP = 10;
 export const IDEEEN_MAX = 20;
@@ -121,7 +133,7 @@ export function faviconForPublisher(publisherUrl: string): string {
 
 export async function fetchDiscoverSnoopWeeks(): Promise<DiscoverSnoopWeeksResponse> {
   const res = await fetch(`${DISCOVER_SNOOP_API_BASE}/api/weeks`, {
-    headers: { Accept: "application/json" },
+    headers: discoverSnoopHeaders(),
     next: { revalidate: 3600 },
   });
   if (!res.ok) {
@@ -148,7 +160,7 @@ export async function fetchDiscoverSnoopCategory(
   });
   if (options.worldwide) qs.set("worldwide", "1");
   const res = await fetch(`${DISCOVER_SNOOP_API_BASE}/api/articles?${qs}`, {
-    headers: { Accept: "application/json" },
+    headers: discoverSnoopHeaders(),
     next: { revalidate: 3600 },
   });
   if (!res.ok) {
