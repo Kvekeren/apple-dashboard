@@ -4,6 +4,7 @@ import { fetchGA4PathViewsForTitle, fetchGA4TitlesForPaths } from "@/lib/ga4";
 import { amsterdamDateOffset } from "@/lib/search-console";
 import { kvGetMany, kvSet } from "@/lib/shared-cache";
 import type { SiteTitleId } from "@/lib/site-titles";
+import { ownSiteHeaders } from "@/lib/own-site-headers";
 
 export type ArtikelRow = {
   url: string;
@@ -77,11 +78,16 @@ export function extractPublishedIso(html: string): string | null {
 async function lookupArticleMeta(url: string): Promise<PubCacheEntry | null> {
   try {
     const res = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; AppleDashboard/1.0)" },
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; AppleDashboard/1.0)",
+        ...ownSiteHeaders(url),
+      },
       signal: AbortSignal.timeout(6000),
       cache: "no-store",
     });
-    if (!res.ok) return res.status >= 500 || res.status === 429 ? null : { iso: null, title: null, checkedAt: Date.now() };
+    // 403 = meestal een Cloudflare-challenge (zie own-site-headers.ts): tijdelijk, dus niet cachen.
+    const temporary = res.status >= 500 || res.status === 429 || res.status === 403;
+    if (!res.ok) return temporary ? null : { iso: null, title: null, checkedAt: Date.now() };
     const html = await res.text();
     const ogTitle = metaTags(html).get("og:title");
     return {

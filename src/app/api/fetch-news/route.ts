@@ -2,6 +2,7 @@ import { XMLParser } from "fast-xml-parser";
 import { NextResponse } from "next/server";
 import { fetchPageOgMeta } from "@/lib/og-meta";
 import { listNewsSitemapFeeds } from "@/lib/site-titles";
+import { ownSiteHeaders } from "@/lib/own-site-headers";
 
 export interface NewsArticle {
   source: string;
@@ -38,6 +39,7 @@ async function fetchFavicon(siteUrl: string): Promise<string | null> {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (compatible; SEO-News-Monitor/1.0; +https://github.com)",
+        ...ownSiteHeaders(baseUrl),
       },
       signal: AbortSignal.timeout(5000),
     });
@@ -134,6 +136,7 @@ export async function GET() {
       const response = await fetch(source.url, {
         headers: {
           "User-Agent": "SEO-News-Monitor/1.0",
+          ...ownSiteHeaders(source.url),
         },
         next: { revalidate: 60 },
       });

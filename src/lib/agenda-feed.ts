@@ -1,6 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 
 import { titleLabelFromPageUrl, type SiteTitleId } from "@/lib/site-titles";
+import { ownSiteHeaders } from "@/lib/own-site-headers";
 
 type TitleId = SiteTitleId;
 
@@ -148,6 +149,7 @@ async function fetchJson(url: string): Promise<{ data: unknown; totalPages: numb
     headers: {
       "User-Agent": "Mozilla/5.0 (compatible; AppleDashboard/1.0)",
       Accept: "application/json",
+      ...ownSiteHeaders(url),
     },
     next: { revalidate: 300 },
     signal: AbortSignal.timeout(15000),

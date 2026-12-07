@@ -1,4 +1,5 @@
 import { formatDiscoverArticleDate } from "@/lib/discover-snoop";
+import { ownSiteHeaders } from "@/lib/own-site-headers";
 
 /** Meta-tags uit HTML — zelfde patronen als `/api/fetch-news`. */
 
@@ -91,6 +92,7 @@ export async function fetchPageOgMeta(
       headers: {
         "User-Agent":
           "Mozilla/5.0 (compatible; SEO-News-Monitor/1.0; +https://github.com)",
+        ...ownSiteHeaders(url),
       },
       signal: AbortSignal.timeout(8000),
     });

@@ -1,5 +1,6 @@
 import type { WwdcYear } from "@/config/wwdc";
 import { WWDC_CLIENT_PERIODS, readWwdcClientCache } from "@/lib/wwdc-client-cache";
+import { fetchIcreateMetaInBrowser } from "@/lib/icreate-browser-meta";
 
 /** Versie — bump samen met wwdc-client-cache bij schema-wijzigingen. */
 export const WWDC_PAGE_META_CACHE_VERSION = "v10-multi-year";
@@ -98,10 +99,19 @@ export async function fetchAndCacheWwdcPageImages(
     body: JSON.stringify({ urls: unique, refresh: force }),
   });
 
-  if (!res.ok) return cached;
+  const body = res.ok ? ((await res.json()) as { images?: Record<string, string> }) : {};
+  const fetched: Record<string, string> = { ...(body.images ?? {}) };
 
-  const body = (await res.json()) as { images?: Record<string, string> };
-  const fetched = body.images ?? {};
+  // iCreate: Cloudflare blokkeert de server, de browser mag wel (zie icreate-browser-meta.ts).
+  const stillMissing = unique.filter(
+    (u) => !fetched[u] && !fetched[u.replace(/\/$/, "")] && !cached[u] && !cached[u.replace(/\/$/, "")]
+  );
+  if (stillMissing.length) {
+    const meta = await fetchIcreateMetaInBrowser(stillMissing).catch(() => ({}));
+    for (const [url, m] of Object.entries(meta)) if (m.image) fetched[url] = m.image;
+  }
+
+  if (!res.ok && !Object.keys(fetched).length) return cached;
   mergeWwdcPageMetaCache(fetched);
   return { ...cached, ...fetched };
 }

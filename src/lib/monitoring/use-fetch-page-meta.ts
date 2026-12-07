@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { fetchIcreateMetaInBrowser } from "@/lib/icreate-browser-meta";
+
 /** Stabiele sleutel op URL-set, zodat titel-updates geen nieuwe fetch-trigger geven. */
 export function urlsToFetchKey(urls: readonly string[]): string {
   return [...new Set(urls.map((u) => u.trim()).filter(Boolean))].sort().join("\n");
@@ -74,6 +76,24 @@ export function useFetchPageTitlesAndImages(
       .catch(() => {
         if (!cancelled) lastFetchedKey.current = "";
       });
+
+    // iCreate: Cloudflare blokkeert de server, de browser mag wel. Vult alleen aan wat ontbreekt.
+    fetchIcreateMetaInBrowser(urlList)
+      .then((meta) => {
+        if (cancelled) return;
+        const imgs: Record<string, string> = {};
+        const tits: Record<string, string> = {};
+        const dts: Record<string, string> = {};
+        for (const [url, m] of Object.entries(meta)) {
+          if (m.image) imgs[url] = m.image;
+          if (m.title) tits[url] = m.title;
+          if (m.date) dts[url] = m.date;
+        }
+        setImages((p) => ({ ...imgs, ...p }));
+        setTitles((p) => ({ ...tits, ...p }));
+        setDates((p) => ({ ...dts, ...p }));
+      })
+      .catch(() => {});
 
     return () => {
       cancelled = true;
